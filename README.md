@@ -113,6 +113,49 @@ Or with any AUR helper (`paru`, `trizen`, etc.). This installs binaries, udev ru
 
 The daemon runs as a systemd user service and reads `~/.config/lianli/config.json`. If you want it to stay active when no desktop session is logged in, enable linger: `sudo loginctl enable-linger $USER`.
 
+### NixOS (Flake)
+
+This repo is a flake. Add it as an input and import the NixOS module, which wires up everything the Arch package does — the binaries, udev rules, the `evdi` kernel module, and the per-user `lianli-daemon` service:
+
+```nix
+# flake.nix
+{
+  inputs.lianli.url = "github:Binary12Spy/lian-li-linux";
+
+  outputs = { self, nixpkgs, lianli, ... }: {
+    nixosConfigurations.your-host = nixpkgs.lib.nixosSystem {
+      system = "x86_64-linux";
+      modules = [
+        lianli.nixosModules.default
+        {
+          services.lianli-linux.enable = true;
+        }
+      ];
+    };
+  };
+}
+```
+
+Then rebuild: `sudo nixos-rebuild switch --flake .#your-host`.
+
+The module loads `evdi` and grants user access automatically; for the daemon to start you only need a graphical session. Options:
+
+- `services.lianli-linux.enable` — install the package, udev rules, and daemon (default `false`).
+- `services.lianli-linux.enableEvdi` — load the `evdi` kernel module for desktop-mode LCDs (default `true`; disable if you only use USB fan/RGB devices).
+- `services.lianli-linux.enableUserService` — auto-start `lianli-daemon` on graphical login (default `true`).
+- `services.lianli-linux.package` — override the package.
+
+Config lives at `~/.config/lianli/config.json` as usual. To keep the daemon running without an active desktop session, enable linger: `sudo loginctl enable-linger $USER`.
+
+You can also just build/run the binaries without the module:
+
+```bash
+nix run github:Binary12Spy/lian-li-linux        # launch the GUI
+nix build github:Binary12Spy/lian-li-linux      # build, result in ./result/bin
+```
+
+> The flake fetches the vendored `tinyuz`/`HDiffPatch` submodules itself, so neither `nix build` nor the module needs `?submodules=1`. It pins Rust `1.94` via `rust-toolchain.toml`, so the first build downloads that toolchain.
+
 ### From Source
 
 1) Clone the repo and submodules:
